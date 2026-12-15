@@ -20,8 +20,8 @@ from playwright.sync_api import sync_playwright
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        def page(theme='light'):
-            prefs(theme=theme)
+        def page(theme='light', pack='workdesk'):
+            prefs(theme=theme, icon_pack=pack)
             pg = b.new_page(viewport={'width': 1280, 'height': 780}); pg.goto(f'http://127.0.0.1:{P}/?t={T}'); pg.wait_for_timeout(2500); return pg
         pg = page(); pg.screenshot(path=OUT + '/01-inbox.png')
         pg.locator('#mailRows > *').nth(1).click(); pg.wait_for_timeout(2000); pg.screenshot(path=OUT + '/02-message.png')
@@ -29,7 +29,19 @@ try:
         pg.wait_for_timeout(500); pg.click('#searchOpts'); pg.wait_for_timeout(600); pg.screenshot(path=OUT + '/03-advanced-search.png')
         pg.keyboard.press('Escape'); pg.click('#composeBtn'); pg.wait_for_timeout(1200); pg.screenshot(path=OUT + '/04-compose.png')
         pg.close()
-        pg = page(); pg.click('#settingsBtn'); pg.wait_for_timeout(1200); pg.screenshot(path=OUT + '/05-settings.png'); pg.close()
+        for pack in ('workdesk', 'material', 'symbols'):
+            pg = page(pack=pack); pg.screenshot(path=f'{OUT}/08-inbox-{pack}.png')
+            assert pg.evaluate('document.documentElement.dataset.iconpack') == pack
+            pg.click('#addBookmark'); pg.wait_for_timeout(900); pg.screenshot(path=f'{OUT}/09-bookmark-icons-{pack}.png'); pg.keyboard.press('Escape'); pg.close()
+        # choose a pack through the Settings UI and check it sticks across a reload
+        pg = page(); pg.click('#settingsBtn'); pg.wait_for_timeout(800)
+        pg.select_option('#iconPackSelect', 'symbols'); pg.wait_for_timeout(500)
+        assert pg.evaluate('document.documentElement.dataset.iconpack') == 'symbols'
+        pg.screenshot(path=OUT + '/05-settings.png')
+        pg.click('#saveSettings') if pg.locator('#saveSettings').count() else None; pg.wait_for_timeout(800)
+        pg.reload(); pg.wait_for_timeout(2500)
+        print('after reload:', pg.evaluate('document.documentElement.dataset.iconpack'), pg.evaluate('document.querySelectorAll("svg.ic[data-ic]").length'), 'icons')
+        pg.close()
         pg = page('dark'); pg.locator('#mailRows > *').nth(2).click(); pg.wait_for_timeout(1800); pg.screenshot(path=OUT + '/06-dark.png'); pg.close()
         b.close()
 finally:

@@ -1,4 +1,4 @@
-# WorkDesk — Design By Rashid  (v2.10.4)
+# WorkDesk — Design By Rashid  (v2.10.9)
 
 A Gmail desktop client for Linux that keeps mail, Google Meet, Calendar, WhatsApp and your bookmarked websites in **one window**. Mail talks to Gmail directly over IMAP/SMTP with an **App Password** (no OAuth, no Google API project); websites run in a real Chromium engine, so calls, camera and microphone work.
 
@@ -9,6 +9,8 @@ A Gmail desktop client for Linux that keeps mail, Google Meet, Calendar, WhatsAp
 | ![Advanced search](screenshots/03-advanced-search.png) | ![Compose](screenshots/04-compose.png) |
 | **Settings** | **Dark theme** |
 | ![Settings](screenshots/05-settings.png) | ![Dark](screenshots/06-dark.png) |
+| **Bookmark icon library** | |
+| ![Bookmark icons](screenshots/07-bookmark-icons.png) | |
 
 *(Screenshots use a built-in demo mailbox with made-up messages — see `tests/`.)*
 
@@ -18,6 +20,32 @@ A Gmail desktop client for Linux that keeps mail, Google Meet, Calendar, WhatsAp
 * **Scheduled send** that works even after WorkDesk is closed (see below).
 * **Speed** — message headers are cached in a local SQLite database. In addition, after start-up the newest 500 messages of **Inbox, Sent Mail and All Mail** are downloaded **into memory only** (never to disk) so they open instantly; a message stored under several Gmail labels is held once. Pointing at a message or opening a conversation downloads it ahead of the click. Ready IMAP connections are kept for a few minutes so a message that is not in memory does not pay for a new Gmail login.
 * **Website tabs** — Meet, Calendar, WhatsApp and any bookmark, in tabs next to Mail; pop-ups become tabs.
+
+## Icons
+
+**Settings > Appearance and layout > Icon set** lets you choose between three icon packs; the choice is saved with your preferences and applies instantly everywhere (toolbar, mailboxes, editor, bookmarks):
+
+| Pack | Source |
+|---|---|
+| **WorkDesk icon pack** (default) | The original WorkDesk line icons, plus the extra bookmark glyphs (`tools/icons/workdesk.json`). |
+| **Material Icons (Google)** | Google's Material Icons, outlined (Apache-2.0), from github.com/google/material-design-icons / fonts.google.com/icons (`tools/icons/material.json`). |
+| **Material Symbols (Google, as in Gmail)** | Google's Material Symbols, outlined, weight 400 (Apache-2.0) — the family current Gmail uses (`tools/icons/symbols.json`). Three glyphs that Symbols lacks fall back to Material Icons. |
+
+| WorkDesk | Material Icons | Material Symbols |
+|---|---|---|
+| ![](screenshots/08-inbox-workdesk.png) | ![](screenshots/08-inbox-material.png) | ![](screenshots/08-inbox-symbols.png) |
+
+Bookmark picker per pack: ![](screenshots/09-bookmark-icons-workdesk.png) ![](screenshots/09-bookmark-icons-material.png) ![](screenshots/09-bookmark-icons-symbols.png)
+
+`tools/icon-packs.py` generates the packs: `fetch <node_modules>` extracts the SVG paths from the npm packages `@material-design-icons/svg` and `@material-symbols/svg-400`; `build <pristine-dist> [out]` rewrites the icon module of `dist/assets/index-*.js`, the CSS and the Settings row. The key list and bookmark order live in `tools/icons/meta.py`. After ANY edit of `dist/assets/*` run `python3 tools/rehash-assets.py` (assets are served with a one-year immutable cache, so a changed file must get a new name). The **bookmark icon library** has 65 icons, including glyphs for Google Meet (video call), Google Chat, WhatsApp (phone + message), Telegram (paper plane), Tasks, To Do, Checklist, Contacts, Docs, Sheets, Slides, Drive, Photos and more — plain symbols, not brand logos; choose **Site icon** to fetch a site's real logo.
+
+## Spell check
+
+Compose and Notepad have English spell check (not the To/Cc/Subject fields or the signature editor): misspelled words get a red underline while you type; right-click for suggestions or **Add to dictionary**. **Settings > Appearance and layout** has the on/off switch, the language (**English US / UK / Australia**) and the **personal dictionary** (add or remove words; saved with your preferences and re-applied at every start).
+
+![Spell check settings](screenshots/10-spell-settings.png)
+
+It uses Chromium's built-in spellchecker (nothing is sent anywhere: checking happens on your computer). Chromium downloads each language's dictionary once on first use and keeps it. To make it work fully offline, run `tools/fetch-dictionaries.sh` once before building; the `.bdic` files in `electron/dictionaries/` are then bundled and served locally. Code: `electron/main.js` (`setupSpell`/`applySpell`, IPC `wd-spell`), `tools/spellcheck-patch.py` (settings UI in the built frontend), `tests/spell.py`.
 
 ## How it works
 
@@ -50,9 +78,9 @@ A scheduled message is a file in `~/.local/share/com.workdesk.app/scheduled/`. W
 ## Run
 
 ```bash
-cat WorkDesk-Chrome-v2.10.4-x86_64.AppImage.part* > WorkDesk-Chrome-v2.10.4-x86_64.AppImage   # if delivered in parts
-chmod +x WorkDesk-Chrome-v2.10.4-x86_64.AppImage
-./WorkDesk-Chrome-v2.10.4-x86_64.AppImage
+cat WorkDesk-Chrome-v2.10.9-x86_64.AppImage.part* > WorkDesk-Chrome-v2.10.9-x86_64.AppImage   # if delivered in parts
+chmod +x WorkDesk-Chrome-v2.10.9-x86_64.AppImage
+./WorkDesk-Chrome-v2.10.9-x86_64.AppImage
 ```
 Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a second copy raises the running window. In Settings → Gmail account, enter your address and a Google **App Password** (2-Step Verification must be on; IMAP is always on for Gmail).
 
@@ -66,7 +94,7 @@ Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a 
 | `main.js`, `sanitize.js`, `editor.js`, `viewer.js`, `annot.js`, `notes.js`, `icons.js`, `util.js`, `bridge.js`, `styles.css`, `index.html`, `vite.config.js` | Readable frontend sources of **v2.3 — outdated** (no contacts manager, expanded search, alias table, Move to Inbox, draft editing, …). Kept as a reference for names and structure. `npm run build` is disabled so `dist/` cannot be overwritten by them. |
 | `packaging/` | AppImage assembly script, desktop file, icon. |
 | `tests/` | `fake_imap.py` (a small fake Gmail IMAP server), `drive.py` (end-to-end test of the backend), `shots.py` (makes the screenshots). |
-| `CHANGELOG-*.md` | Release notes that were kept (v1.0.0, v1.0.4, v2.3, v2.10.3, v2.10.4). |
+| `CHANGELOG-*.md` | Release notes (v1.0.0 … v2.10.8). |
 
 ## Build from source
 

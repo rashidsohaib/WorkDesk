@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WorkDesk - Design By Rashid</title>
-  <script type="module" crossorigin src="./assets/index-DPJHxdyO.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-3dyzbBAP.css">
+  <script type="module" crossorigin src="./assets/index-ed050392.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-5688b508.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -220,7 +220,13 @@
         <div class="settingsrow"><label>Local header cache<span class="hint">Message headers are downloaded once and kept in a local database so folders open instantly.</span></label><span id="cacheInfo" class="sub"></span><button id="rebuildCache">Rebuild cache</button></div>
 
         <h2>Appearance and layout</h2>
-        <div class="settingsrow"><label>Theme</label><select id="themeSelect"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        <div class="settingsrow"><label>Theme</label><select id="themeSelect"><option value="light">Light</option><option value="dark">Dark</option></select></div><div class="settingsrow"><label>Icon set</label><select id="iconPackSelect"><option value="workdesk">WorkDesk icon pack</option><option value="material">Material Icons (Google)</option><option value="symbols">Material Symbols (Google, as in Gmail)</option></select></div><div class="iconpackprev" id="iconPackPreview"><i data-icon="mail"></i><i data-icon="inbox"></i><i data-icon="starFilled"></i><i data-icon="send"></i><i data-icon="trash"></i><i data-icon="archive"></i><i data-icon="settings"></i><i data-icon="meet"></i></div>
+        <div class="settingsrow"><label>Spell check<span class="hint">Underlines misspelled words in the message body and in Notepad while you type. Right-click a word for suggestions or to add it to your dictionary.</span></label><input id="spellEnabled" type="checkbox" class="pick" checked></div>
+        <div class="settingsrow"><label>Spelling language<span class="hint" id="spellStatus"></span></label><select id="spellLang"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-AU">English (Australia)</option></select></div>
+        <div class="settingsrow stack"><label>Personal dictionary<span class="hint">Words listed here are never underlined. Add names, company terms or Malay words.</span></label>
+          <div class="spelladd"><input id="spellWordInput" type="text" placeholder="Add a word" maxlength="64" spellcheck="false" autocomplete="off"><button type="button" class="btn" id="spellAdd">Add</button></div>
+          <div class="spellwords" id="spellWords"></div><div class="hint" id="spellEmpty">No words added yet.</div></div>
+        
         <div class="settingsrow stack"><label>Theme colour<span class="hint">Pick any colour from the palette (or choose your own) to colour buttons, selections and highlights across WorkDesk.</span></label>
           <div class="palette" id="palette"></div>
           <div class="fontdefaults" style="justify-content:flex-start;margin-top:8px"><input type="color" id="themeColorCustom" value="#3b64d8" aria-label="Custom colour" title="Custom colour"><label class="inline" style="margin:0"><input type="checkbox" id="themeTint"> Colour the header and left rail too</label><button type="button" class="btnlabel" id="themeColorReset">Default colour</button></div></div>
@@ -251,7 +257,7 @@
         <div style="padding:12px 0">
           <label for="signatureIdentity"><b>Signature</b> <span class="sub">— a separate rich-text signature for every sender address</span></label>
           <div style="margin:8px 0"><select id="signatureIdentity" style="width:min(440px,100%)"></select></div>
-          <div class="sigbox"><div class="rt-toolbar" id="signatureToolbar"></div><div id="signatureEditor" class="editor" contenteditable="true" spellcheck="true" aria-label="Signature editor"></div></div>
+          <div class="sigbox"><div class="rt-toolbar" id="signatureToolbar"></div><div id="signatureEditor" class="editor" contenteditable="true" spellcheck="false" aria-label="Signature editor"></div></div>
         </div>
         <button id="saveSettings" class="primary btnlabel"><i data-icon="save" class="ic-sm"></i> Save preferences</button>
 

@@ -14,6 +14,7 @@ rm -rf "$APPDIR"; mkdir -p "$APPDIR/app" "$APPDIR/bin"
 cp -a "$ELECTRON_DIR" "$APPDIR/electron"
 install -m755 "$BIN" "$APPDIR/bin/workdesk-chrome"
 cp electron/main.js electron/preload.js electron/package.json electron/icon.png "$APPDIR/app/"
+[ -d electron/dictionaries ] && cp -r electron/dictionaries "$APPDIR/app/dictionaries"
 cp packaging/workdesk-chrome.desktop packaging/workdesk-chrome.png "$APPDIR/"
 cat > "$APPDIR/AppRun" <<'RUN'
 #!/bin/sh

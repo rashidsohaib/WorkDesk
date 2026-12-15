@@ -5,6 +5,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
 
 app.setName('WorkDesk Chrome');
 app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
@@ -325,6 +326,46 @@ async function webrtcLines() {
   return L;
 }
 
+
+// ---- Spell check (message body) ------------------------------------------------------------------------------------
+// Chromium's built-in spellchecker. Languages: en-US / en-GB / en-AU. Dictionaries are normally downloaded by Chromium on
+// first use; if electron/dictionaries/*.bdic is bundled they are served locally instead (see tools/fetch-dictionaries.sh).
+const SPELL_LANGS = ['en-US', 'en-GB', 'en-AU'];
+const spellStatus = {};
+let spellServed = false;
+const startDictServer = () => new Promise(res => {
+  const dir = path.join(__dirname, 'dictionaries');
+  let files = []; try { files = fs.readdirSync(dir).filter(f => /\.bdic$/i.test(f)); } catch { /* none bundled */ }
+  if (!files.length) return res(null);
+  const srv = http.createServer((rq, rs) => {
+    const want = path.basename(decodeURIComponent(rq.url.split('?')[0])).toLowerCase();
+    const f = files.find(x => x.toLowerCase() === want);
+    if (!f) { rs.writeHead(404); return rs.end(); }
+    rs.writeHead(200, { 'Content-Type': 'application/octet-stream' }); fs.createReadStream(path.join(dir, f)).pipe(rs);
+  });
+  srv.listen(0, '127.0.0.1', () => res(`http://127.0.0.1:${srv.address().port}/`));
+  srv.on('error', () => res(null));
+});
+const setupSpell = async ses => {
+  const url = await startDictServer();
+  if (url) { try { ses.setSpellCheckerDictionaryDownloadURL(url); spellServed = true; } catch (e) { log('dict url', e.message); } }
+  const st = (ev, v) => ses.on(ev, (_e, l) => { spellStatus[l] = v; emit('spell-status', { lang: l, state: v }); });
+  st('spellcheck-dictionary-initialized', 'ready'); st('spellcheck-dictionary-download-begin', 'downloading');
+  st('spellcheck-dictionary-download-success', 'ready'); st('spellcheck-dictionary-download-failure', 'failed');
+};
+const applySpell = async (ses, cfg) => {
+  const lang = SPELL_LANGS.includes(cfg && cfg.lang) ? cfg.lang : 'en-US';
+  if (!spellStatus[lang]) spellStatus[lang] = 'downloading';
+  try { ses.setSpellCheckerLanguages([lang]); } catch (e) { log('spell lang', e.message); spellStatus[lang] = 'failed'; }
+  const want = new Set((Array.isArray(cfg && cfg.words) ? cfg.words : []).map(String).filter(w => w && w.length <= 64));
+  try {
+    const have = new Set(await ses.listWordsInSpellCheckerDictionary());
+    for (const w of have) if (!want.has(w)) ses.removeWordFromSpellCheckerDictionary(w);
+    for (const w of want) if (!have.has(w)) ses.addWordToSpellCheckerDictionary(w);
+  } catch (e) { log('spell words', e.message); }
+  return { lang, state: spellStatus[lang], bundled: spellServed };
+};
+
 const handlers = {
   site_open: a => { openSite(a.label, a.url, a.ua); return null; },
   site_show: a => { showSite(a.label || null, a.rect); return null; },
@@ -363,6 +404,7 @@ const handlers = {
     return { dataBase64: b.toString('base64'), type };
   },
 };
+ipcMain.handle('wd-spell', (_e, cfg) => applySpell(ui.webContents.session, cfg));
 ipcMain.handle('wd-invoke', async (_e, cmd, args) => {
   const h = handlers[cmd];
   if (!h) return { err: 'Unknown shell command: ' + cmd };
@@ -400,6 +442,7 @@ async function start() {
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: true, backgroundThrottling: false } });
   win.contentView.addChildView(ui);
   const uc = ui.webContents;
+  setupSpell(uc.session);
   uc.setZoomFactor(1);
   uc.setVisualZoomLevelLimits(1, 1);
   uc.on('zoom-changed', () => uc.setZoomFactor(1));
@@ -408,7 +451,7 @@ async function start() {
   uc.on('will-navigate', (e, url) => { if (!url.startsWith(base)) { e.preventDefault(); toTab(url); } });
   uc.on('context-menu', (_e, p) => {
     const t = [];
-    if (p.isEditable) { for (const s of p.dictionarySuggestions || []) t.push({ label: s, click: () => uc.replaceMisspelling(s) }); if (t.length) t.push({ type: 'separator' }); t.push({ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }); }
+    if (p.isEditable) { for (const s of p.dictionarySuggestions || []) t.push({ label: s, click: () => uc.replaceMisspelling(s) }); if (p.misspelledWord) { if (!(p.dictionarySuggestions || []).length) t.push({ label: 'No suggestions', enabled: false }); t.push({ label: `Add "${p.misspelledWord}" to dictionary`, click: () => { uc.session.addWordToSpellCheckerDictionary(p.misspelledWord); emit('spell-word', p.misspelledWord); } }); } if (t.length) t.push({ type: 'separator' }); t.push({ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }); }
     else if (p.selectionText) t.push({ role: 'copy' });
     if (p.linkURL && /^https?:/i.test(p.linkURL)) t.push({ label: 'Copy link address', click: () => clipboard.writeText(p.linkURL) });
     if (t.length) Menu.buildFromTemplate(t).popup();
