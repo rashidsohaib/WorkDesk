@@ -1,4 +1,4 @@
-# WorkDesk — Design By Rashid  (v2.10.9)
+# WorkDesk — Design By Rashid  (v2.10.10)
 
 A Gmail desktop client for Linux that keeps mail, Google Meet, Calendar, WhatsApp and your bookmarked websites in **one window**. Mail talks to Gmail directly over IMAP/SMTP with an **App Password** (no OAuth, no Google API project); websites run in a real Chromium engine, so calls, camera and microphone work.
 
@@ -78,9 +78,9 @@ A scheduled message is a file in `~/.local/share/com.workdesk.app/scheduled/`. W
 ## Run
 
 ```bash
-cat WorkDesk-Chrome-v2.10.9-x86_64.AppImage.part* > WorkDesk-Chrome-v2.10.9-x86_64.AppImage   # if delivered in parts
-chmod +x WorkDesk-Chrome-v2.10.9-x86_64.AppImage
-./WorkDesk-Chrome-v2.10.9-x86_64.AppImage
+cat WorkDesk-Chrome-v2.10.10-x86_64.AppImage.part* > WorkDesk-Chrome-v2.10.10-x86_64.AppImage   # if delivered in parts
+chmod +x WorkDesk-Chrome-v2.10.10-x86_64.AppImage
+./WorkDesk-Chrome-v2.10.10-x86_64.AppImage
 ```
 Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a second copy raises the running window. In Settings → Gmail account, enter your address and a Google **App Password** (2-Step Verification must be on; IMAP is always on for Gmail).
 
@@ -125,3 +125,7 @@ Account: `save_credentials`, `delete_credentials`, `test_connection`. Folders/sy
 * A scheduled message shows an error — it is retried; check the network and the App Password, or use *Send now*.
 * Messages still open slowly — only the newest 500 of Inbox/Sent/All Mail are pre-downloaded; older ones are fetched once, then stay in memory for the session.
 * Logs: run the AppImage from a terminal; backend messages go to stderr.
+
+## Notes for v2.10.10
+
+Reply/forward quotes strip WorkDesk's internal signature marker, and the signature is only ever inserted or replaced outside the quoted block (`tools/fix-reply-signature.py`, test `tests/reply_sig.py`).

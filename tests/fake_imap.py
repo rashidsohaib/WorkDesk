@@ -23,6 +23,7 @@ def mk(i, subject, inline=False):
     m['Date'] = format_datetime(datetime.datetime(2026, 11, 1, 10, 0, 0, tzinfo=datetime.timezone.utc) + datetime.timedelta(minutes=i))
     m.set_content(f'plain body {i}' if not DEMO else f'Hi Rashid,\n\nThanks for your message about this. Please find the details below and let me know if anything is unclear.\n\nBest regards')
     body_html = f'<p>html body {i}</p>' if not DEMO else f'<p>Hi Rashid,</p><p>Thanks for your message about this. Please find the details below and let me know if anything is unclear.</p><ul><li>Item one is confirmed</li><li>Item two is pending approval</li></ul><p>Best regards,<br><b>{NAMES[(i - 1) % len(NAMES)]}</b></p>'
+    if os.environ.get('WD_SIGTEST') and i == 1: body_html = '<p>Hello Ashish</p><ul><li>We discussed this last night</li></ul><p>Cheers - Rashid</p><div data-maildesk-signature="yes" style="margin-top:16px"><p>Rashid Sohaib OLDSIG</p></div>'
     m.add_alternative(body_html + ('<img src="cid:ii_abc">' if inline else ''), subtype='html')
     if inline:
         m.get_payload()[1].add_related(b'\x89PNG\r\n\x1a\n' + b'0' * 300, 'image', 'png', cid='<ii_abc>', disposition='attachment', filename='image.png')
