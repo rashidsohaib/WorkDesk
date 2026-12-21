@@ -21,6 +21,7 @@ use std::{
         Mutex,
     },
 };
+#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use crate::shim::{AppHandle, PathResolver, State};
 use serde_json::Value;
@@ -59,6 +60,7 @@ fn secret(account: &str) -> Result<String, String> {
         return Ok(p);
     }
     // Saved by an earlier build (desktop keyring): copy it into the vault once.
+    #[cfg(target_os = "linux")]
     for svc in [SERVICE, OLD_SERVICE] {
         if let Ok(p) = keyring::Entry::new(svc, account).and_then(|e| e.get_password()) {
             let _ = crate::vault::set(account, &p);
@@ -183,8 +185,11 @@ fn delete_credentials(state: State<'_, AppState>, username: String) -> Result<()
     mail::raw_clear();
     details_clear();
     crate::vault::remove(&a);
-    let _ = keyring::Entry::new(SERVICE, &a).and_then(|e| e.delete_credential());
-    let _ = keyring::Entry::new(OLD_SERVICE, &a).and_then(|e| e.delete_credential());
+    #[cfg(target_os = "linux")]
+    {
+        let _ = keyring::Entry::new(SERVICE, &a).and_then(|e| e.delete_credential());
+        let _ = keyring::Entry::new(OLD_SERVICE, &a).and_then(|e| e.delete_credential());
+    }
     let _ = state.db.clear_account(&a);
     let _ = state.db.replace_folder_list(&a, &[]);
     *state.search.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -1117,8 +1122,17 @@ fn sched_pending(p: &crate::shim::PathResolver) -> bool {
     sched_load(p, true).iter().any(|i| i.attempts < 3)
 }
 
+#[cfg(unix)]
 fn pid_alive(pid: u32) -> bool {
     fs::read(format!("/proc/{pid}/cmdline")).map(|c| String::from_utf8_lossy(&c).contains("--send-scheduled")).unwrap_or(false)
+}
+
+/// Windows: is a process with this id running as our sender? (`tasklist` filtered by PID and image name; no console window)
+#[cfg(windows)]
+fn pid_alive(pid: u32) -> bool {
+    use std::os::windows::process::CommandExt;
+    let out = Command::new("tasklist").args(["/FI", &format!("PID eq {pid}"), "/FI", "IMAGENAME eq workdesk-sender.exe", "/NH", "/FO", "CSV"]).creation_flags(0x0800_0000).output();
+    out.map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\""))).unwrap_or(false)
 }
 
 fn sender_running(p: &crate::shim::PathResolver) -> bool {
@@ -1134,19 +1148,25 @@ fn ensure_sender(p: &crate::shim::PathResolver) -> Result<(), String> {
     }
     let data = data_dir(p)?;
     let me = std::env::current_exe().map_err(err)?;
-    let dst = data.join("workdesk-sender");
+    let dst = data.join(if cfg!(windows) { "workdesk-sender.exe" } else { "workdesk-sender" });
     let stamp = format!("{} {}", env!("CARGO_PKG_VERSION"), fs::metadata(&me).map(|m| m.len()).unwrap_or(0));
     if !dst.exists() || fs::read_to_string(data.join("sender.ver")).ok().as_deref() != Some(stamp.as_str()) {
-        let tmp = data.join("workdesk-sender.new");
+        let tmp = data.join(if cfg!(windows) { "workdesk-sender.new.exe" } else { "workdesk-sender.new" });
         fs::copy(&me, &tmp).map_err(err)?;
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755));
         }
+        // Windows cannot replace a running program file: the old sender is not running here, so this works.
+        #[cfg(windows)]
+        let _ = fs::remove_file(&dst);
         fs::rename(&tmp, &dst).map_err(err)?;
         let _ = fs::write(data.join("sender.ver"), &stamp);
     }
+    #[cfg(unix)]
     let libdir = data.join("sender-lib");
+    #[cfg(unix)]
     if let Ok(ld) = std::env::var("LD_LIBRARY_PATH") {
         for dir in ld.split(':').filter(|d| !d.is_empty()) {
             for lib in ["libssl.so.3", "libcrypto.so.3"] {
@@ -1166,12 +1186,21 @@ fn ensure_sender(p: &crate::shim::PathResolver) -> Result<(), String> {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .env_remove("WORKDESK_SHELL")
-        .process_group(0);
-    if libdir.exists() {
-        c.env("LD_LIBRARY_PATH", &libdir);
-    } else {
-        c.env_remove("LD_LIBRARY_PATH");
+        .env_remove("WORKDESK_SHELL");
+    #[cfg(unix)]
+    {
+        c.process_group(0);
+        if libdir.exists() {
+            c.env("LD_LIBRARY_PATH", &libdir);
+        } else {
+            c.env_remove("LD_LIBRARY_PATH");
+        }
+    }
+    // Windows: detached from the app (survives it closing), own process group, no console window.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0000_0008 | 0x0000_0200 | 0x0800_0000);
     }
     c.spawn().map(|_| ()).map_err(err)
 }
@@ -1369,16 +1398,54 @@ fn list_browsers() -> Vec<String> {
         .collect()
 }
 
+
+// ---- Windows: the Electron shell owns the window; the Linux "kiosk Chrome" helpers do not apply
+#[cfg(not(unix))]
+fn find_exe(_name: &str) -> Option<std::path::PathBuf> {
+    None
+}
+#[cfg(not(unix))]
+pub fn clean_env(_cmd: &mut Command) {}
+#[cfg(not(unix))]
+fn launch(_cmdline: &[String], _url: &str) -> Result<(), String> {
+    Err("not available on Windows".into())
+}
+#[cfg(not(unix))]
+pub fn chrome_candidates(_browser: Option<&str>, _allow_flatpak: bool) -> Vec<Vec<String>> {
+    vec![]
+}
+
+/// Open a link with the system's default handler.
+pub fn open_default(url: &str) {
+    #[cfg(unix)]
+    let _ = Command::new("xdg-open").arg(url).spawn();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).creation_flags(0x0800_0000).spawn();
+    }
+}
+
 fn open_external(url: String, browser: Option<String>) -> Result<(), String> {
     let u = url.trim();
     if !(u.starts_with("https://") || u.starts_with("http://")) {
         return Err("Only http and https URLs can be opened".into());
     }
-    let bin = browser.as_deref().filter(|b| BROWSERS.iter().any(|(n, _)| n == b)).unwrap_or("xdg-open");
-    Command::new(bin).arg(u).spawn().map(|_| ()).map_err(err)
+    #[cfg(windows)]
+    {
+        let _ = browser;
+        open_default(u);
+        return Ok(());
+    }
+    #[cfg(unix)]
+    {
+        let bin = browser.as_deref().filter(|b| BROWSERS.iter().any(|(n, _)| n == b)).unwrap_or("xdg-open");
+        Command::new(bin).arg(u).spawn().map(|_| ()).map_err(err)
+    }
 }
 
 
+#[cfg(unix)]
 const CHROME_FAMILY: [&str; 16] = [
     "google-chrome",
     "google-chrome-stable",
@@ -1413,6 +1480,7 @@ const CHROME_PATHS: [&str; 10] = [
 ];
 
 /// Find an executable by name using PATH plus the usual system directories (no `which` needed).
+#[cfg(unix)]
 fn find_exe(name: &str) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     if name.contains('/') {
@@ -1432,12 +1500,14 @@ fn find_exe(name: &str) -> Option<std::path::PathBuf> {
         .find(|p| p.is_file() && p.metadata().map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false))
 }
 
+#[cfg(unix)]
 fn is_chromium_exec(exe: &str) -> bool {
     let n = exe.rsplit('/').next().unwrap_or(exe).to_lowercase();
     ["chrome", "chromium", "brave", "edge", "vivaldi", "opera", "thorium"].iter().any(|k| n.contains(k))
 }
 
 /// The default browser from xdg-settings / the .desktop file, if it is Chromium based.
+#[cfg(unix)]
 fn default_browser_exec() -> Option<String> {
     let out = Command::new("xdg-settings").args(["get", "default-web-browser"]).output().ok()?;
     let desktop = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -1471,6 +1541,7 @@ fn default_browser_exec() -> Option<String> {
 }
 
 /// Remove the AppImage's library overrides so a Chrome started from here does not inherit them.
+#[cfg(unix)]
 pub fn clean_env(cmd: &mut Command) {
     for k in ["LD_LIBRARY_PATH", "LD_PRELOAD", "GTK_PATH", "GIO_MODULE_DIR", "GIO_EXTRA_MODULES", "GDK_PIXBUF_MODULE_FILE", "GDK_PIXBUF_MODULEDIR", "GSETTINGS_SCHEMA_DIR", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX", "PYTHONHOME", "PYTHONPATH", "WEBKIT_EXEC_PATH", "APPDIR", "APPIMAGE", "ARGV0", "OWD"] {
         cmd.env_remove(k);
@@ -1482,6 +1553,7 @@ pub fn clean_env(cmd: &mut Command) {
 }
 
 /// Launch from a clean environment so a Chrome started from the AppImage does not inherit its libraries.
+#[cfg(unix)]
 fn launch(cmdline: &[String], url: &str) -> Result<(), String> {
     let mut cmd = Command::new(&cmdline[0]);
     cmd.args(&cmdline[1..]).arg(url);
@@ -1491,6 +1563,7 @@ fn launch(cmdline: &[String], url: &str) -> Result<(), String> {
 }
 
 /// Every way of starting a Chromium-based browser that we can find, best first.
+#[cfg(unix)]
 pub fn chrome_candidates(browser: Option<&str>, allow_flatpak: bool) -> Vec<Vec<String>> {
     let mut candidates: Vec<Vec<String>> = vec![];
     if let Ok(p) = std::env::var("WORKDESK_CHROME_BIN") {

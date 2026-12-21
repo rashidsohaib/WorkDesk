@@ -7,7 +7,7 @@
 use aes_gcm::{aead::{Aead, KeyInit}, Aes256Gcm, Nonce};
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fs, io::Read, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 fn dir() -> Result<PathBuf, String> {
     let d = crate::shim::PathResolver::new().app_config_dir()?;
@@ -17,10 +17,26 @@ fn dir() -> Result<PathBuf, String> {
 
 fn random(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
-    if let Ok(mut f) = fs::File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut b);
-    }
+    let _ = getrandom::getrandom(&mut b);
     b
+}
+
+/// A per-computer value mixed into the vault key (so a copied vault.json + vault.key is useless elsewhere).
+#[cfg(unix)]
+fn machine_id() -> String {
+    fs::read_to_string("/etc/machine-id").unwrap_or_default()
+}
+
+/// Windows: the MachineGuid from the registry (read with the built-in `reg` tool; no console window).
+#[cfg(windows)]
+fn machine_id() -> String {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg")
+        .args(["query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"])
+        .creation_flags(0x0800_0000)
+        .output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    text.lines().find(|l| l.contains("MachineGuid")).and_then(|l| l.split_whitespace().last()).map(String::from).unwrap_or_else(|| std::env::var("COMPUTERNAME").unwrap_or_default())
 }
 
 fn cipher(create: bool) -> Result<Aes256Gcm, String> {
@@ -39,7 +55,7 @@ fn cipher(create: bool) -> Result<Aes256Gcm, String> {
         }
         _ => return Err("no vault key".into()),
     };
-    let mid = fs::read_to_string("/etc/machine-id").unwrap_or_default();
+    let mid = machine_id();
     let mut h = Sha256::new();
     h.update(b"workdesk-vault-v1");
     h.update(&key);

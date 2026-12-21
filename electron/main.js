@@ -19,7 +19,12 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 // Troubleshooting switches, used from a terminal:  WORKDESK_DISABLE_GPU=1 ./WorkDesk-Chrome-*.AppImage
 if (process.env.WORKDESK_DISABLE_GPU) app.disableHardwareAcceleration();
 
-const DATA = path.join(os.homedir(), '.local', 'share', 'com.workdesk.app');
+const IS_WIN = process.platform === 'win32';
+// Same folder the mail engine uses (Linux: ~/.local/share/com.workdesk.app, Windows: %LOCALAPPDATA%\\com.workdesk.app)
+const DATA = process.env.WORKDESK_DATA_DIR || (IS_WIN
+  ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'com.workdesk.app')
+  : path.join(os.homedir(), '.local', 'share', 'com.workdesk.app'));
+if (IS_WIN) app.setAppUserModelId('com.workdesk.app');
 fs.mkdirSync(DATA, { recursive: true });
 const LOG = path.join(DATA, 'workdesk-chrome.log');
 const log = (...a) => { try { fs.appendFileSync(LOG, `${new Date().toISOString()} ${a.join(' ')}\n`); } catch { /* ignore */ } };
@@ -38,7 +43,8 @@ const R = v => Math.max(0, Math.round(v));
 
 // ------------------------------------------------------------------ backend
 function findBackend() {
-  const c = [process.env.WORKDESK_BACKEND, path.join(__dirname, '..', 'bin', 'workdesk-chrome'), path.join(__dirname, 'bin', 'workdesk-chrome'), path.join(process.resourcesPath || '', 'bin', 'workdesk-chrome')].filter(Boolean);
+  const exe = IS_WIN ? 'workdesk-chrome.exe' : 'workdesk-chrome';
+  const c = [process.env.WORKDESK_BACKEND, path.join(__dirname, '..', 'bin', exe), path.join(__dirname, 'bin', exe), path.join(process.resourcesPath || '', 'bin', exe)].filter(Boolean);
   return c.find(p => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } });
 }
 function startBackend() {
@@ -46,7 +52,7 @@ function startBackend() {
     const bin = findBackend();
     if (!bin) return reject(new Error('The WorkDesk mail engine (bin/workdesk-chrome) was not found next to the app.'));
     log('backend', bin);
-    backend = spawn(bin, [], { env: { ...process.env, WORKDESK_SHELL: 'electron', WORKDESK_PORT: process.env.WORKDESK_PORT || '47821' }, stdio: ['pipe', 'pipe', 'pipe'] });
+    backend = spawn(bin, [], { env: { ...process.env, WORKDESK_SHELL: 'electron', WORKDESK_PORT: process.env.WORKDESK_PORT || '47821' }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     let buf = '', done = false;
     const timer = setTimeout(() => { if (!done) { done = true; reject(new Error('The mail engine did not start within 20 seconds.')); } }, 20000);
     backend.stdout.on('data', d => {

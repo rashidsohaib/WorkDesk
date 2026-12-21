@@ -1,5 +1,8 @@
 //! WorkDesk Chrome: Gmail IMAP/SMTP client whose window is a kiosk-mode Chrome.
+#![cfg_attr(windows, allow(dead_code))]
+#[cfg(unix)]
 mod cdp;
+#[cfg_attr(not(unix), path = "chrome_stub.rs")]
 mod chrome;
 mod commands;
 mod db;
@@ -20,9 +23,7 @@ use std::{
 
 fn random_token() -> String {
     let mut buf = [0u8; 24];
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut buf);
-    } else {
+    if getrandom::getrandom(&mut buf).is_err() {
         let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(7);
         for (i, b) in buf.iter_mut().enumerate() {
             *b = ((t >> ((i % 16) * 8)) & 0xff) as u8 ^ (i as u8).wrapping_mul(37);
@@ -49,6 +50,7 @@ fn raise_running(data: &std::path::Path) -> bool {
 
 fn notify(msg: &str) {
     eprintln!("WorkDesk Chrome: {msg}");
+    #[cfg(unix)]
     let _ = std::process::Command::new("notify-send").args(["WorkDesk Chrome", msg]).spawn();
 }
 
@@ -108,7 +110,7 @@ pub fn run() {
 
     if let Err(e) = chrome::start(&app, &url, kiosk, browser.as_deref(), ua) {
         notify(&format!("{e} Opening WorkDesk in your default browser instead (website tabs will be limited). Log: {}", chrome::log_path()));
-        let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+        crate::commands::open_default(&url);
     }
     loop {
         std::thread::sleep(Duration::from_secs(3600));

@@ -2,7 +2,7 @@ import json, os, subprocess, sys, time, urllib.request, signal, re, glob
 BIN = sys.argv[1]; HOME = '/tmp/wdtest'; PORT_IMAP = 14143
 subprocess.run(['rm', '-rf', HOME]); os.makedirs(HOME + '/data'); os.makedirs(HOME + '/cfg')
 LOG = HOME + '/imap.log'
-imap = subprocess.Popen([sys.executable, '/home/claude/wd/tests/fake_imap.py', str(PORT_IMAP), LOG])
+imap = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fake_imap.py'), str(PORT_IMAP), LOG])
 time.sleep(0.8)
 env = dict(os.environ, HOME=HOME, XDG_DATA_HOME=HOME + '/data', XDG_CONFIG_HOME=HOME + '/cfg', WORKDESK_SHELL='electron', MAILDESK_IMAP_ADDR=f'127.0.0.1:{PORT_IMAP}')
 app = subprocess.Popen([BIN], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(HOME + '/app.err', 'w'))

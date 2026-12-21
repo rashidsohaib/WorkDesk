@@ -1,6 +1,6 @@
-# WorkDesk — Design By Rashid  (v2.10.10)
+# WorkDesk — Design By Rashid  (v2.11.0)
 
-A Gmail desktop client for Linux that keeps mail, Google Meet, Calendar, WhatsApp and your bookmarked websites in **one window**. Mail talks to Gmail directly over IMAP/SMTP with an **App Password** (no OAuth, no Google API project); websites run in a real Chromium engine, so calls, camera and microphone work.
+A Gmail desktop client for **Linux (AppImage) and Windows 10/11 64-bit (portable .exe)** — one shared source tree — that keeps mail, Google Meet, Calendar, WhatsApp and your bookmarked websites in **one window**. Mail talks to Gmail directly over IMAP/SMTP with an **App Password** (no OAuth, no Google API project); websites run in a real Chromium engine, so calls, camera and microphone work.
 
 | Inbox | Reading a message |
 |---|---|
@@ -78,11 +78,16 @@ A scheduled message is a file in `~/.local/share/com.workdesk.app/scheduled/`. W
 ## Run
 
 ```bash
-cat WorkDesk-Chrome-v2.10.10-x86_64.AppImage.part* > WorkDesk-Chrome-v2.10.10-x86_64.AppImage   # if delivered in parts
-chmod +x WorkDesk-Chrome-v2.10.10-x86_64.AppImage
-./WorkDesk-Chrome-v2.10.10-x86_64.AppImage
+cat WorkDesk-Chrome-v2.11.0-x86_64.AppImage.part* > WorkDesk-Chrome-v2.11.0-x86_64.AppImage   # if delivered in parts
+chmod +x WorkDesk-Chrome-v2.11.0-x86_64.AppImage
+./WorkDesk-Chrome-v2.11.0-x86_64.AppImage
 ```
 Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a second copy raises the running window. In Settings → Gmail account, enter your address and a Google **App Password** (2-Step Verification must be on; IMAP is always on for Gmail).
+
+### Windows 10 / 11 (64-bit) — portable `.exe`
+Just run `WorkDesk-Chrome-v2.11.0-x64-portable.exe` — nothing is installed. (It unpacks itself to a temporary folder on each start, so the first seconds are slower than the Linux AppImage; the temporary files are removed when you close it.) Your data lives in `%LOCALAPPDATA%\com.workdesk.app` (mail cache, notes, scheduled mail, log `workdesk-chrome.log`) and `%APPDATA%\com.workdesk.app` (preferences, encrypted App Password). Set the environment variable `WORKDESK_DATA_DIR` to keep everything in one folder of your choice (for example on a USB stick).
+Windows may show a *SmartScreen* warning ("unknown publisher") because the file is not code-signed: **More info → Run anyway**.
+Scheduled messages are sent by a small background copy (`workdesk-sender.exe`) that keeps running after you close WorkDesk until the queue is empty; the computer must be on.
 
 ## Source layout
 
@@ -93,8 +98,9 @@ Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a 
 | `dist/` | **Current frontend (v2.10)** — the finished, minified build that is embedded into the backend. It was recovered from the v2.10.1 AppImage (the readable sources were lost) with the inline-image fix applied. **Edit it here; do not rebuild it from the files below.** |
 | `main.js`, `sanitize.js`, `editor.js`, `viewer.js`, `annot.js`, `notes.js`, `icons.js`, `util.js`, `bridge.js`, `styles.css`, `index.html`, `vite.config.js` | Readable frontend sources of **v2.3 — outdated** (no contacts manager, expanded search, alias table, Move to Inbox, draft editing, …). Kept as a reference for names and structure. `npm run build` is disabled so `dist/` cannot be overwritten by them. |
 | `packaging/` | AppImage assembly script, desktop file, icon. |
+| `tools/windows/` | Windows build from Linux: `setup-toolchain.sh` (once), `build-backend.sh` (→ `workdesk-chrome.exe`), `build-portable.sh` (→ portable `.exe`). |
 | `tests/` | `fake_imap.py` (a small fake Gmail IMAP server), `drive.py` (end-to-end test of the backend), `shots.py` (makes the screenshots). |
-| `CHANGELOG-*.md` | Release notes (v1.0.0 … v2.10.8). |
+| `CHANGELOG-*.md` | Release notes (v1.0.0 … v2.11.0). |
 
 ## Build from source
 
@@ -106,6 +112,14 @@ cargo test  --release --manifest-path backend/Cargo.toml      # unit tests
 export ELECTRON_DIR=/path/to/unpacked/electron-v41-linux-x64  # folder containing the `electron` binary
 ./packaging/make-appimage.sh                                   # needs appimagetool (downloaded if absent)
 ```
+
+### Build the Windows portable .exe (from the same source, on Linux)
+```bash
+tools/windows/setup-toolchain.sh        # once: zig (pip) as C compiler/linker + the Rust std sources for the Windows build
+tools/windows/build-backend.sh          # -> backend/target/x86_64-pc-windows-gnullvm/release/workdesk-chrome.exe
+tools/windows/build-portable.sh         # -> /tmp/wd-win/out/WorkDesk-Chrome-v<version>-x64-portable.exe  (electron-builder "portable" target, no installer)
+```
+Platform differences are small and isolated: `backend/src/shim.rs` (data folders), `vault.rs` (machine id), `commands.rs` (scheduler process, opening links), `chrome_stub.rs` (the Linux-only kiosk-Chrome driver `chrome.rs`/`cdp.rs` is not compiled on Windows) and `electron/main.js` (`IS_WIN`). Everything else, including the whole frontend, is shared.
 
 ### Test the backend without Gmail
 Debug builds accept `MAILDESK_IMAP_ADDR=host:port` and talk plain IMAP to it:
@@ -126,6 +140,6 @@ Account: `save_credentials`, `delete_credentials`, `test_connection`. Folders/sy
 * Messages still open slowly — only the newest 500 of Inbox/Sent/All Mail are pre-downloaded; older ones are fetched once, then stay in memory for the session.
 * Logs: run the AppImage from a terminal; backend messages go to stderr.
 
-## Notes for v2.10.10
+## Notes for v2.10.10 (unchanged in 2.11.0)
 
 Reply/forward quotes strip WorkDesk's internal signature marker, and the signature is only ever inserted or replaced outside the quoted block (`tools/fix-reply-signature.py`, test `tests/reply_sig.py`).
