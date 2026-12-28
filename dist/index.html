@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WorkDesk - Design By Rashid</title>
-  <script type="module" crossorigin src="./assets/index-af878e7a.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-5688b508.css">
+  <script type="module" crossorigin src="./assets/index-ad3865fc.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-1e0d4c5e.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -234,6 +234,8 @@
         <div class="settingsrow"><label>Conversation view<span class="hint">Group messages of the same Gmail thread into one row, in every folder.</span></label><input id="conversationSetting" type="checkbox" class="pick"></div>
         <div class="settingsrow"><label>Messages per page</label><select id="pageSize"><option>10</option><option>25</option><option>50</option><option>100</option></select></div>
         <div class="settingsrow"><label for="checkMinutes">Check for mail every<span class="hint">Downloads new headers in the background. Enter 0 to turn automatic checking off.</span></label><span class="inlinefield"><input id="checkMinutes" type="number" min="0" max="1440" step="1" style="width:84px"> minutes</span></div>
+        <div class="settingsrow"><label for="avatarPhotos">Sender photos and logos<span class="hint">Shows the sender's Gravatar photo, or the company logo for business addresses, in place of the initial. Looks up the sender's address (as a hash) at gravatar.com and duckduckgo.com; results are cached. Turn off to keep every lookup offline.</span></label><input id="avatarPhotos" type="checkbox" class="pick"></div>
+        <div class="settingsrow stack"><label>Toolbar buttons<span class="hint">Use the arrows to change the order of the toolbar buttons.</span></label><div id="toolbarOrder" class="tborder"></div><div><button type="button" class="btnlabel" id="toolbarReset">Restore default order</button></div></div>
         <div class="settingsrow"><label>Default compose font<span class="hint">Applied to new messages, replies and forwards. Colour “Automatic” follows the recipient's theme.</span></label>
           <span class="fontdefaults"><select id="composeFont" aria-label="Font family"></select><select id="composeSize" aria-label="Font size"></select><select id="composeLine" aria-label="Line spacing"><option value="">Line spacing: normal</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2.0</option></select><input id="composeColor" type="color" value="#000000" aria-label="Font colour" title="Font colour"><button type="button" id="composeColorReset" class="btnlabel">Automatic</button></span></div>
         <div class="settingsrow"><label>Contacts<span class="hint" id="contactsInfo">Addresses are suggested while you type in To, Cc and Bcc. They are collected from the mail headers you have synced; you can also import a Google Contacts CSV or a vCard file.</span></label><span class="fontdefaults"><button type="button" class="btnlabel" id="refreshContacts"><i data-icon="refresh" class="ic-sm"></i> Refresh from mail</button><button type="button" class="btnlabel" id="manageContacts"><i data-icon="edit" class="ic-sm"></i> Manage…</button><button type="button" class="btnlabel" id="importContacts"><i data-icon="download" class="ic-sm"></i> Import file…</button><input type="file" id="contactsFile" accept=".csv,.vcf,text/csv,text/vcard" hidden></span></div>

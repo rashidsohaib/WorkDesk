@@ -85,7 +85,8 @@ fn finish(mut s: Sess) {
 
 static POOL: Mutex<Vec<(String, Sess, std::time::Instant)>> = Mutex::new(Vec::new());
 const POOL_KEEP: usize = 4;
-const POOL_IDLE: std::time::Duration = std::time::Duration::from_secs(240);
+/// Connections are kept warm (see `pool_keepalive`), so a click never waits for a new TLS login.
+const POOL_IDLE: std::time::Duration = std::time::Duration::from_secs(1500);
 
 fn take_pooled(account: &str) -> Result<Sess, String> {
     loop {
@@ -1242,6 +1243,74 @@ pub fn run_sender() {
 
 /// In the app: keep the sender alive while something is waiting, give back files a crashed sender left claimed,
 /// and turn the sender's log into "scheduled" events (so a result that happened while WorkDesk was closed is still reported).
+// ------------------------------------------------ background check (runs with the window minimised or idle)
+
+/// Keep the ready connections alive: a NOOP on every connection that has been idle for 2+ minutes.
+fn pool_keepalive() {
+    let mut taken: Vec<(String, Sess, std::time::Instant)> = Vec::new();
+    {
+        let mut g = POOL.lock().unwrap_or_else(|p| p.into_inner());
+        let mut i = 0;
+        while i < g.len() {
+            if g[i].2.elapsed() >= std::time::Duration::from_secs(120) {
+                taken.push(g.remove(i));
+            } else {
+                i += 1;
+            }
+        }
+    }
+    for (a, mut s, at) in taken {
+        if at.elapsed() < POOL_IDLE && s.noop().is_ok() {
+            give_back(&a, s);
+        } else {
+            finish_quiet(s);
+        }
+    }
+}
+
+/// Check the Inbox of the account in the preferences, download new mail into memory and tell the window.
+fn background_check(app: &AppHandle, user: &str) {
+    let st = app.state::<AppState>();
+    let a = acct(user);
+    let inbox = st.db.role_folder(&a, "inbox").ok().flatten().unwrap_or_else(|| "INBOX".to_string());
+    let out = with_session(&a, |s| imapx::sync_folder(s, &st.db, &a, &inbox, &|_| {}));
+    if let Ok(o) = out {
+        if o.added > 0 || o.removed > 0 || o.flags_changed > 0 {
+            let _ = app.emit("newmail", serde_json::json!({"account": a, "added": o.added, "removed": o.removed, "flagsChanged": o.flags_changed}));
+            if o.added > 0 {
+                warm_inbox(app.clone(), a.clone());
+            }
+        }
+    }
+}
+
+/// A thread of its own (not a page timer, so it is not slowed down when the window is minimised or hidden):
+/// every `check_minutes` (Settings, default 5) it checks the Inbox, downloads what is new and notifies the window.
+pub fn start_background_sync(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last = std::time::SystemTime::now();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            pool_keepalive();
+            let prefs = preferences_path(&app).ok().and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
+            let user = prefs["identity"].as_str().unwrap_or("").trim().to_lowercase();
+            let mins = prefs["check_minutes"].as_f64().unwrap_or(5.0);
+            if user.is_empty() || mins <= 0.0 {
+                continue;
+            }
+            // SystemTime (not Instant) so a laptop that was asleep checks as soon as it wakes up
+            if last.elapsed().map(|d| d.as_secs_f64()).unwrap_or(1e9) < mins.max(1.0) * 60.0 {
+                continue;
+            }
+            last = std::time::SystemTime::now();
+            if crate::vault::get(&user).is_none() {
+                continue;
+            }
+            background_check(&app, &user);
+        }
+    });
+}
+
 pub fn start_scheduler(app: AppHandle) {
     std::thread::spawn(move || {
         let p = app.path();

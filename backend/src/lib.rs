@@ -79,6 +79,7 @@ pub fn run() {
         paths,
     );
     commands::start_scheduler(app.clone());
+    commands::start_background_sync(app.clone());
     let token = random_token();
     let port = match http::start(app.clone(), token.clone()) {
         Ok(p) => p,

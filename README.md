@@ -1,4 +1,4 @@
-# WorkDesk — Design By Rashid  (v2.11.0)
+# WorkDesk — Design By Rashid  (v2.11.2)
 
 A Gmail desktop client for **Linux (AppImage) and Windows 10/11 64-bit (portable .exe)** — one shared source tree — that keeps mail, Google Meet, Calendar, WhatsApp and your bookmarked websites in **one window**. Mail talks to Gmail directly over IMAP/SMTP with an **App Password** (no OAuth, no Google API project); websites run in a real Chromium engine, so calls, camera and microphone work.
 
@@ -78,14 +78,14 @@ A scheduled message is a file in `~/.local/share/com.workdesk.app/scheduled/`. W
 ## Run
 
 ```bash
-cat WorkDesk-Chrome-v2.11.0-x86_64.AppImage.part* > WorkDesk-Chrome-v2.11.0-x86_64.AppImage   # if delivered in parts
-chmod +x WorkDesk-Chrome-v2.11.0-x86_64.AppImage
-./WorkDesk-Chrome-v2.11.0-x86_64.AppImage
+cat WorkDesk-Chrome-v2.11.2-x86_64.AppImage.part* > WorkDesk-Chrome-v2.11.2-x86_64.AppImage   # if delivered in parts
+chmod +x WorkDesk-Chrome-v2.11.2-x86_64.AppImage
+./WorkDesk-Chrome-v2.11.2-x86_64.AppImage
 ```
 Linux x86-64, glibc 2.39+ (e.g. Debian 13 / Q4OS Trixie), OpenSSL 3. Starting a second copy raises the running window. In Settings → Gmail account, enter your address and a Google **App Password** (2-Step Verification must be on; IMAP is always on for Gmail).
 
 ### Windows 10 / 11 (64-bit) — portable `.exe`
-Just run `WorkDesk-Chrome-v2.11.0-x64-portable.exe` — nothing is installed. (It unpacks itself to a temporary folder on each start, so the first seconds are slower than the Linux AppImage; the temporary files are removed when you close it.) Your data lives in `%LOCALAPPDATA%\com.workdesk.app` (mail cache, notes, scheduled mail, log `workdesk-chrome.log`) and `%APPDATA%\com.workdesk.app` (preferences, encrypted App Password). Set the environment variable `WORKDESK_DATA_DIR` to keep everything in one folder of your choice (for example on a USB stick).
+Just run `WorkDesk-Chrome-v2.11.2-x64-portable.exe` — nothing is installed. (It unpacks itself to a temporary folder on each start, so the first seconds are slower than the Linux AppImage; the temporary files are removed when you close it.) Your data lives in `%LOCALAPPDATA%\com.workdesk.app` (mail cache, notes, scheduled mail, log `workdesk-chrome.log`) and `%APPDATA%\com.workdesk.app` (preferences, encrypted App Password). Set the environment variable `WORKDESK_DATA_DIR` to keep everything in one folder of your choice (for example on a USB stick).
 Windows may show a *SmartScreen* warning ("unknown publisher") because the file is not code-signed: **More info → Run anyway**.
 Scheduled messages are sent by a small background copy (`workdesk-sender.exe`) that keeps running after you close WorkDesk until the queue is empty; the computer must be on.
 
@@ -100,7 +100,7 @@ Scheduled messages are sent by a small background copy (`workdesk-sender.exe`) t
 | `packaging/` | AppImage assembly script, desktop file, icon. |
 | `tools/windows/` | Windows build from Linux: `setup-toolchain.sh` (once), `build-backend.sh` (→ `workdesk-chrome.exe`), `build-portable.sh` (→ portable `.exe`). |
 | `tests/` | `fake_imap.py` (a small fake Gmail IMAP server), `drive.py` (end-to-end test of the backend), `shots.py` (makes the screenshots). |
-| `CHANGELOG-*.md` | Release notes (v1.0.0 … v2.11.0). |
+| `CHANGELOG-*.md` | Release notes (v1.0.0 … v2.11.2). |
 
 ## Build from source
 

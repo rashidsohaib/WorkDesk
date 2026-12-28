@@ -24,6 +24,14 @@ def mk(i, subject, inline=False):
     m.set_content(f'plain body {i}' if not DEMO else f'Hi Rashid,\n\nThanks for your message about this. Please find the details below and let me know if anything is unclear.\n\nBest regards')
     body_html = f'<p>html body {i}</p>' if not DEMO else f'<p>Hi Rashid,</p><p>Thanks for your message about this. Please find the details below and let me know if anything is unclear.</p><ul><li>Item one is confirmed</li><li>Item two is pending approval</li></ul><p>Best regards,<br><b>{NAMES[(i - 1) % len(NAMES)]}</b></p>'
     if os.environ.get('WD_SIGTEST') and i == 1: body_html = '<p>Hello Ashish</p><ul><li>We discussed this last night</li></ul><p>Cheers - Rashid</p><div data-maildesk-signature="yes" style="margin-top:16px"><p>Rashid Sohaib OLDSIG</p></div>'
+    if os.environ.get('WD_LINKTEST') and i == 2: body_html = '<p>See <a href="https://example.com/html-link">the HTML link</a> and <a href="mailto:bob@example.com">mail Bob</a> and <a href="https://example.com/img"><img src="data:image/png;base64,iVBORw0KGgo=" width="40" height="40"></a></p>'
+    if os.environ.get('WD_LINKTEST') and i == 3:
+        m.set_content('Please visit https://example.com/plain-link now, or www.example.org/page. Mail bob@example.com.')
+        return m.as_bytes()
+    if os.environ.get('WD_HEAVY') and i % 4 == 0:
+        rows = ''.join('<tr>' + ''.join(f'<td style="padding:4px;border:1px solid #ccc;font:12px Arial">cell {r}-{c} <a href="https://example.com/{r}/{c}">link</a></td>' for c in range(8)) + '</tr>' for r in range(300))
+        imgs = ''.join(f'<img src="https://example.com/img{k}.png" width="120" height="60">' for k in range(60))
+        body_html = f'<style>td{{color:#333}} .x{{color:red}}</style><table style="width:100%">{rows}</table>{imgs}'
     m.add_alternative(body_html + ('<img src="cid:ii_abc">' if inline else ''), subtype='html')
     if inline:
         m.get_payload()[1].add_related(b'\x89PNG\r\n\x1a\n' + b'0' * 300, 'image', 'png', cid='<ii_abc>', disposition='attachment', filename='image.png')
@@ -42,6 +50,14 @@ def seed():
         if i <= 6: add('INBOX', msgid, ['\\Seen'] if i % 3 == 0 else [])
         if i > 9: add('[Gmail]/Sent Mail', msgid, ['\\Seen'])
 seed()
+_N = int(os.environ.get('WD_BULK', '0'))
+if _N:
+    _t = mk(99999, 'Subject @@I@@')
+    for i in range(100, 100 + _N):
+        msgid = 1000 + i
+        MSGS[msgid] = {'raw': _t.replace(b'99999', str(i).encode()).replace(b'@@I@@', str(i).encode()), 'thrid': 500 + i if i % 3 else 500 + i - 1, 'ts': 1793500000 + i * 60}
+        add('[Gmail]/All Mail', msgid, ['\\Seen'] if i % 3 == 0 else [])
+        add('INBOX', msgid, ['\\Seen'] if i % 3 == 0 else [])
 for i in (13, 14):
     MSGS[1000 + i] = {'raw': mk(i, f'Subject {i}'), 'thrid': 500 + i, 'ts': 1793500000 + i * 60}
     add('[Gmail]/Trash', 1000 + i)
