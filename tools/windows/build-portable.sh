@@ -9,7 +9,7 @@ EXE="$ROOT/backend/target/x86_64-pc-windows-gnullvm/release/workdesk-chrome.exe"
 W=${WORK:-/tmp/wd-win}; rm -rf "$W/stage" "$W/out"; mkdir -p "$W/stage/app" "$W/stage/res"
 cd "$W"
 [ -d node_modules/electron-builder ] || { npm init -y >/dev/null; npm_config_platform=win32 npm_config_arch=x64 npm i --silent electron@41.10.7 electron-builder@26 >/dev/null; }
-cp "$ROOT/electron/main.js" "$ROOT/electron/preload.js" "$ROOT/electron/icon.png" "$ROOT/electron/package.json" stage/app/
+cp "$ROOT/electron/main.js" "$ROOT/electron/preload.js" "$ROOT/electron/icon.png" "$ROOT/electron/package.json" stage/app/ && cp -r "$ROOT/electron/dictionaries" stage/app/dictionaries
 cp "$EXE" stage/res/workdesk-chrome.exe
 python3 - "$ROOT/electron/icon.png" stage/icon.ico <<'PY'
 import sys

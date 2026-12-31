@@ -809,8 +809,12 @@ async fn move_messages(state: State<'_, AppState>, username: String, refs: Vec<M
     let mut sess = open_session(&a)?;
     let r = imapx::move_messages(&mut sess, &refs, &dest);
     if r.is_ok() {
+        // Gmail keeps a message in All Mail when it is only given another label, so
+        // moving *out of* All Mail into a label/Inbox must not drop the cached row.
+        let all_mail = state.db.role_folder(&a, "all")?;
+        let leaves_all = ["trash", "spam"].contains(&target.as_str());
         for (folder, uids) in imapx::group_by_folder(&refs) {
-            if folder != dest {
+            if folder != dest && (leaves_all || all_mail.as_deref() != Some(folder.as_str())) {
                 state.db.delete_uids(&a, &folder, &uids)?;
             }
         }
